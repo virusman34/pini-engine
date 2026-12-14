@@ -97,6 +97,12 @@ def check_editor_features():
     imported = WORKSPACE / image.name
     shutil.copyfile(image, imported)
     library = AssetLibraryWindow()
+    library.categories["image"].click()
+    assert Path(library.model.rootPath()) == PROJECT / "image"
+    library.search.setText("mbill")
+    assert library.model.nameFilters() == ["*mbill*"]
+    library.categories["scene"].click()
+    assert not library.search.text() and library.model.nameFilters() == ["*"]
     assert library.explorer.moveFile(str(imported)) == "png", "Image import failed"
     assert (PROJECT / "image" / "mbill1_1.png").is_file(), "Imported image was not copied"
     viewer = AssetViewer(str(image))

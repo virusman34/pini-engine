@@ -246,6 +246,8 @@ class AssetLibraryWindow(Window):
 		self.setWindowTitle("프로젝트 파일")
 
 		self.model = QFileSystemModel()
+		self.model.setNameFilterDisables(False)
+		self.search.textChanged.connect(self.filter_files)
 
 		self.explorer.setModel(self.model)
 		self.explorer.doubleClicked.connect(self.doubleClicked)
@@ -381,12 +383,21 @@ class AssetLibraryWindow(Window):
 					self.categories[folder] = self.Layout.button(
 						label, lambda checked=False, key=folder: self.show_folder(key))
 				self.Layout.spacer()
-			self.explorer = self.Layout.addWidget(FileListView(self))
+			with self.Layout.VBox(4):
+				self.search = self.Layout.addWidget(QLineEdit(self))
+				self.search.setClearButtonEnabled(True)
+				self.search.setPlaceholderText("파일 이름 검색")
+				self.explorer = self.Layout.addWidget(FileListView(self))
+
+	def filter_files(self, text):
+		self.model.setNameFilters(["*" + text + "*"] if text else ["*"])
 
 	def open_dirs(self,ext):
 		self.show_folder(FOLDERS.get(ext.lower(), "etc"))
 
 	def show_folder(self, folder):
+		self.search.clear()
+		self.search.setPlaceholderText(ASSETS[folder][0] + " · 파일 이름 검색")
 		path = os.path.join(ProjectController().path, folder)
 		os.makedirs(path, exist_ok=True)
 		self.explorer.setRootIndex(self.model.setRootPath(path))
