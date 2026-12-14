@@ -29,7 +29,7 @@ class Completer(QCompleter) :
 		self.explains = []
 
 		self.parent = parent
-		self.explain = QFrame(parent,Qt.Popup)
+		self.explain = QFrame(parent,Qt.ToolTip)
 		self.explain.setStyleSheet("QFrame{border:1px solid #666;border-radius:5px;}")
 
 		self.explain_text = ExplainWebView(self,self.explain)
@@ -75,14 +75,13 @@ class Completer(QCompleter) :
 			if self.popup().isVisible() : 
 				currentRow = self.popup().currentIndex().row()
 				if currentRow != self.previousRow :
-					if len(self.explains) > currentRow : 
-						content = self.explains[currentRow]
+					if 0 <= currentRow < len(self.explains):
+						content = self.explains[currentRow] or ""
 						if content.startswith("img://"):
 							self.explain_text.resize(0,0)
 							self.explain_text.setHtml("")
 
-							pix,size = GraphicsProtocolObject().LoadImg(content.replace("img://",""))
-							pix = QPixmap.fromImage(pix).scaled(200,200)
+							pix = QPixmap(content[6:]).scaled(200,200,Qt.KeepAspectRatio,Qt.SmoothTransformation)
 							
 							self.explain_img.resize(200,200)
 							self.explain_img.setPixmap(pix)

@@ -292,6 +292,8 @@ class ScriptEditor(QPlainTextEdit):
 			return
 
 		self.completionCallback = callback
+		self.completionModel = model
+		self.completer.setCompletionPrefix("")
 		self.completer.setModel(model)
 		r = self.cursorRect()
 		p = self.completer.popup()
@@ -398,7 +400,7 @@ class ScriptEditor(QPlainTextEdit):
 
 		callback = self.completionCallback
 		self.completionCallback = None
-		qApp.inputContext().reset()
+		QApplication.inputMethod().reset()
 
 		def ___():
 			if callback :
