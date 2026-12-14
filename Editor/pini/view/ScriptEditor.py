@@ -1149,7 +1149,65 @@ class ScriptEditor(QPlainTextEdit):
 		else:
 			inputMethodCallback()
 
+	def suggest_at_cursor(self):
+		from pathlib import Path
+		from view.AssetLibraryWindow import AssetLibraryWindow
+
+		self.completionClose()
+		tc = self.textCursor()
+		tc.movePosition(QTextCursor.StartOfBlock, QTextCursor.KeepAnchor)
+		line = tc.selectedText()
+		match = re.search(r'\[([^\s\[\]"]*)([^\[\]]*)$', line)
+		if not match or ScriptGraphicsProtocol().XVM is None:
+			return
+		cmd, tail = match.groups()
+		value = re.search(r'\s(\w+)\s*=\s*"([^"]*)$', tail)
+		suffix = ""
+		if not tail:
+			prefix = cmd
+			names, descriptions = ScriptCommand.List()
+		elif value and tail.count('"') % 2:
+			arg, prefix = value.groups()
+			info = ScriptGraphicsProtocol().getFuncInfo()[cmd]
+			if not info:
+				return
+			spec = next((info[k][arg] for k in ("explain", "extens")
+			             if info[k] and info[k][arg]), None)
+			if not spec or spec[1] not in ("이미지파일", "사운드파일"):
+				return
+			library = AssetLibraryWindow()
+			image = spec[1] == "이미지파일"
+			root = Path(ProjectController().path) / ("image" if image else "sound")
+			files = sorted(Path(f) for f in (library.images if image else library.audio)
+			               if Path(f).is_relative_to(root))
+			names = [f.relative_to(root).as_posix() for f in files]
+			descriptions = ["img://" + str(f) if image else "사운드 파일" for f in files]
+		else:
+			word = re.search(r'\s(\w*)$', tail)
+			if not word or tail.count('"') % 2 or not ScriptGraphicsProtocol().getFuncInfo()[cmd]:
+				return
+			prefix = word[1]
+			used = re.findall(r'\s(\w+)\s*=', re.sub(r'"[^"]*"', '""', tail))
+			names, descriptions = ScriptCommand.CanInsertArgs(cmd, used)
+			suffix = "="
+
+		items = {n: d for n, d in zip(names, descriptions) if n.casefold().startswith(prefix.casefold())}
+		if not items:
+			return
+		start = self.textCursor().position() - len(prefix.encode("utf-16-le")) // 2
+
+		def insert(name, cursor):
+			cursor.setPosition(start, QTextCursor.KeepAnchor)
+			if cursor.selectedText() == prefix:
+				cursor.insertText(name + suffix)
+				self.setTextCursor(cursor)
+
+		self.completionShow(QStringListModel(list(items)), insert, list(items.values()))
+
 	def keyPressEvent(self,e):
+		if e.key() == Qt.Key_Space and e.modifiers() == Qt.ControlModifier:
+			self.suggest_at_cursor()
+			return
 		def keyPressCallback():
 			self.pressKey = e.key()
 			super(ScriptEditor,self).keyPressEvent(e)

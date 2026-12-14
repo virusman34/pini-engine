@@ -109,6 +109,33 @@ def check_editor_features():
     assert viewer.AssetMode == 1, "Image preview did not open"
     viewer.close()
 
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtGui import QTextCursor
+    from view.SceneScriptWindow import SceneScriptWindowManager
+    editor = SceneScriptWindowManager.getInstance().getActive().editor
+    for line, choice, expected in [
+        ("[이미", "이미지", "[이미지"),
+        ('[이미지 아이디="a" 파', "파일명", '[이미지 아이디="a" 파일명='),
+        ('[이미지 파일명="mb', "mbill1.png", '[이미지 파일명="mbill1.png'),
+    ]:
+        closing = '"]' if line.count('"') % 2 else ']'
+        editor.setPlainText(line + closing)
+        editor.moveCursor(QTextCursor.End)
+        for _ in closing:
+            editor.moveCursor(QTextCursor.Left)
+        QTest.keyClick(editor, Qt.Key_Space, Qt.ControlModifier)
+        assert choice in editor.completer.model().stringList(), line
+        popup = editor.completer.popup()
+        assert popup.isVisible(), line
+        row = editor.completer.model().stringList().index(choice)
+        popup.setCurrentIndex(popup.model().index(row, 0))
+        QTest.keyClick(popup, Qt.Key_Return)
+        QTest.qWait(130)
+        assert editor.toPlainText() == expected + closing, editor.toPlainText()
+    editor.setPlainText("")
+    editor.saveScene()
+
 
 QTimer.singleShot(6000, check_preview)
 QTimer.singleShot(9000, check_save)
@@ -119,4 +146,4 @@ sys.excepthook = original_excepthook
 temporary_workspace.cleanup()
 if errors:
     raise errors[0]
-print("Editor launch, example copy, scene edit, asset preview/import, and save passed")
+print("Editor launch, example copy, scene edit, asset preview/import, save and Ctrl+Space passed")
