@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
 import sys
 
+ASSETS = {"scene": ("장면", "lnx"), "image": ("이미지", "png jpg"),
+          "sound": ("사운드", "mp3 ogg"), "font": ("폰트", "ttf"),
+          "module": ("모듈", "lua"), "etc": ("기타", "")}
+FOLDERS = {ext: folder for folder, (_, extensions) in ASSETS.items()
+           for ext in extensions.split()}
+
 from PySide.QtCore import *
 from PySide.QtGui import *
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -74,25 +80,14 @@ class FileListView(QTreeView):
 		fname, ext = os.path.splitext(path)
 		ext = ext.lower()
 		
-		if ext == ".png" or ext == ".jpg" : 
-			if ext == ".jpg" : 
-				fname = os.path.basename(path)
-				fname, ext = os.path.splitext(fname)
-				
-				im = Image.open(path)
-				im.save(os.path.join(proj,"image",fname+".png"))
-			else:
-				self.copyFile(path,os.path.join(proj,"image",""),0)
-		elif ext == ".lnx" :
-			self.copyFile(path,os.path.join(proj,"scene",""),0)
-		elif ext == ".ttf" :
-			self.copyFile(path,os.path.join(proj,"font",""),0)
-		elif ext == ".mp3" or ext == ".ogg" :
-			self.copyFile(path,os.path.join(proj,"sound",""),0)
-		elif ext == ".lua" :
-			self.copyFile(path,os.path.join(proj,"module",""),0)
+		folder = FOLDERS.get(ext[1:], "etc")
+		target = os.path.join(proj, folder, "")
+		os.makedirs(target, exist_ok=True)
+		if ext == ".jpg":
+			with Image.open(path) as image:
+				image.save(os.path.join(target, os.path.basename(fname)+".png"))
 		else:
-			self.copyFile(path,os.path.join(proj,"etc",""),0)
+			self.copyFile(path, target, 0)
 		return ext[1:]
 
 	def copyFile(self,source,distDir,count):
@@ -381,66 +376,22 @@ class AssetLibraryWindow(Window):
 	def GUI(self):
 		with self.Layout.HBox(1):
 			with self.Layout.VBox(1) : 
-				self.toggle_scene  = self.Layout.button("장면",self.Menu_Scene)#.setFixedSize(50,50)
-				self.toggle_image  = self.Layout.button("이미지",self.Menu_Image)#.setFixedSize(50,50)
-				self.toggle_sound  = self.Layout.button("사운드",self.Menu_Audio)#.setFixedSize(50,50)
-				self.toggle_fonts  = self.Layout.button("폰트",self.Menu_Fonts)#.setFixedSize(50,50)
-				self.toggle_module = self.Layout.button("모듈",self.Menu_Module)#.setFixedSize(50,50)
-				self.toggle_etc    = self.Layout.button("기타",self.Menu_ETC)#.setFixedSize(50,50)
+				self.categories = {}
+				for folder, (label, _) in ASSETS.items():
+					self.categories[folder] = self.Layout.button(
+						label, lambda checked=False, key=folder: self.show_folder(key))
 				self.Layout.spacer()
 			self.explorer = self.Layout.addWidget(FileListView(self))
 
 	def open_dirs(self,ext):
-		if ext == "png" or ext == "jpg" : 
-			self.Menu_Image()
-		elif ext == "lnx" :
-			self.Menu_Scene()
-		elif ext == "ttf" :
-			self.Menu_Fonts()
-		elif ext == "mp3" or ext == "ogg" :
-			self.Menu_Audio()
-		elif ext == "lua" :
-			self.Menu_Module()
-		else:
-			self.Menu_ETC()
+		self.show_folder(FOLDERS.get(ext.lower(), "etc"))
 
-	def toogle_all_enable(self):
-		self.toggle_scene.setEnabled(True)
-		self.toggle_image.setEnabled(True)
-		self.toggle_sound.setEnabled(True)
-		self.toggle_fonts.setEnabled(True)
-		self.toggle_module.setEnabled(True)
-		self.toggle_etc.setEnabled(True)
-	def Menu_Image(self):
-		self.toogle_all_enable()
-		self.model.mkdir(self.model.setRootPath(ProjectController().path),"image")
-		self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path+"/image"))
-		self.toggle_image.setEnabled(False)
-	def Menu_Scene(self):
-		self.toogle_all_enable()
-		self.model.mkdir(self.model.setRootPath(ProjectController().path),"scene")
-		self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path+"/scene"))
-		self.toggle_scene.setEnabled(False)
-	def Menu_Audio(self):
-		self.toogle_all_enable()
-		self.model.mkdir(self.model.setRootPath(ProjectController().path),"sound")
-		self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path+"/sound"))
-		self.toggle_sound.setEnabled(False)
-	def Menu_Fonts(self):
-		self.toogle_all_enable()
-		self.model.mkdir(self.model.setRootPath(ProjectController().path),"font")
-		self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path+"/font"))
-		self.toggle_fonts.setEnabled(False)
-	def Menu_Module(self):
-		self.toogle_all_enable()
-		self.model.mkdir(self.model.setRootPath(ProjectController().path),"module")
-		self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path+"/module"))
-		self.toggle_module.setEnabled(False)
-	def Menu_ETC(self):
-		self.toogle_all_enable()
-		self.model.mkdir(self.model.setRootPath(ProjectController().path),"etc")
-		self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path+"/etc"))
-		self.toggle_etc.setEnabled(False)
+	def show_folder(self, folder):
+		path = os.path.join(ProjectController().path, folder)
+		os.makedirs(path, exist_ok=True)
+		self.explorer.setRootIndex(self.model.setRootPath(path))
+		for key, button in self.categories.items():
+			button.setEnabled(key != folder)
 
 	def openFile(self,path):
 		print(path)
@@ -469,7 +420,7 @@ class AssetLibraryWindow(Window):
 		return 30
 
 	def loadProject(self,path):
-		self.Menu_Scene()
+		self.show_folder("scene")
 		#self.explorer.setRootIndex(self.model.setRootPath(ProjectController().path))
 		
 		mainScene = ProjectController().path+"/scene/메인.lnx"
